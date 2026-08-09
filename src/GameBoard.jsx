@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Card from './Card.jsx';
 
 export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
   const [selectedCards, setSelectedCards] = useState([]);
@@ -125,11 +126,11 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
             className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
           >
             <motion.div 
-              initial={{ scale: 0, rotate: -180 }}
-              animate={{ scale: 1, rotate: 0 }}
-              exit={{ scale: 0, rotate: 180 }}
-              transition={{ duration: 0.8, ease: "backOut" }}
-              className="w-32 h-48 bg-curse-card border-2 border-curse-accent rounded-xl flex items-center justify-center shadow-[0_0_30px_rgba(255,255,255,0.2)]"
+              initial={{ scale: 0, rotate: -180, opacity: 0 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              exit={{ scale: 0, rotate: 180, opacity: 0 }}
+              transition={{ duration: 0.8, type: "spring", bounce: 0.5 }}
+              className="w-32 h-48 bg-curse-card border-2 border-curse-accent rounded-xl flex items-center justify-center shadow-[0_0_30px_rgba(157,78,221,0.8)]"
             >
               <span className="font-title text-2xl font-bold tracking-widest uppercase">Dealing</span>
             </motion.div>
@@ -183,18 +184,16 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
         <div className="w-64 h-64 border-2 border-dashed border-gray-700 rounded-2xl flex items-center justify-center relative bg-black/30">
           <AnimatePresence>
             {topPileCards ? (
-              <div className="flex gap-2">
+              <div className="flex gap-1 justify-center items-end">
                 {topPileCards.map((card, i) => (
                   <motion.div
                     key={`${card.id}-pile`}
-                    initial={{ scale: 0, rotate: -20, opacity: 0 }}
-                    animate={{ scale: 1, rotate: (i - topPileCards.length/2) * 10, opacity: 1 }}
-                    className="w-24 h-36 bg-curse-card border-2 border-curse-accent rounded-xl flex flex-col items-center justify-center shadow-[0_0_15px_rgba(255,255,255,0.2)]"
+                    initial={{ scale: 0, rotate: -45, y: -100, opacity: 0 }}
+                    animate={{ scale: 1, rotate: (i - topPileCards.length/2) * 8, y: 0, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                    style={{ zIndex: i }}
                   >
-                    <span className="text-4xl font-bold font-title">{card.value}</span>
-                    <span className="text-[10px] mt-2 opacity-60 text-center px-1 leading-tight uppercase font-title tracking-wider text-curse-accent">
-                      {getCardAbilityText(card.value)}
-                    </span>
+                    <Card card={card} isSelected={false} onClick={() => {}} />
                   </motion.div>
                 ))}
               </div>
@@ -265,28 +264,22 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
                 <motion.div
                   key={card.id}
                   layout
-                  initial={{ y: -100, opacity: 0, scale: 0.5 }}
-                  animate={{ 
-                    y: isSelected ? -20 : 0, 
-                    opacity: 1,
-                    scale: isSelected ? 1.05 : 1
+                  initial={{ y: 200, opacity: 0, scale: 0.3, rotate: -10 }}
+                  animate={{ y: 0, opacity: 1, scale: 1, rotate: 0 }}
+                  exit={{ scale: 0, opacity: 0, y: -100 }}
+                  transition={{ 
+                    delay: isDealing ? 1.5 + (index * 0.1) : 0,
+                    type: "spring",
+                    stiffness: 400,
+                    damping: 25
                   }}
-                  exit={{ scale: 0, opacity: 0 }}
-                  transition={{ delay: isDealing ? 1.5 + (index * 0.2) : 0 }}
-                  whileHover={!isDealing ? { y: isSelected ? -20 : -10 } : {}}
-                  onClick={() => handleCardClick(index)}
-                  className={`w-20 h-32 rounded-xl flex items-center justify-center cursor-pointer transition-colors border-2 shadow-lg ${
-                    isSelected ? 'bg-curse-card border-curse-accent' : 'bg-gray-900 border-gray-600 hover:border-gray-400'
-                  }`}
                 >
-                  <div className="flex flex-col items-center">
-                    <span className={`text-3xl font-bold font-title ${isSelected ? 'text-curse-accent' : 'text-gray-300'}`}>
-                      {card.value}
-                    </span>
-                    <span className="text-[10px] mt-2 opacity-60 text-center px-1 leading-tight uppercase font-title tracking-wider">
-                      {getCardAbilityText(card.value)}
-                    </span>
-                  </div>
+                  <Card
+                    card={card}
+                    isSelected={isSelected}
+                    onClick={() => handleCardClick(index)}
+                    isDealing={isDealing}
+                  />
                 </motion.div>
               );
             })}
