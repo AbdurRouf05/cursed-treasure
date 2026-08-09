@@ -1,10 +1,22 @@
 import React from 'react';
 
-// All cards are now loaded from their individually trimmed files
-// card_val_1.png to card_val_10.png
+const cardImageMap = {
+  1: 'the_almighty_card_1.png',
+  2: 'time_skip_card_2.png',
+  3: 'soul_swap_card_3.png',
+  4: 'Chaos_Draw_card_4.png',
+  5: 'The_Interrupter_card_5.png',
+  6: 'urse_of_Gravity_card_6.png',
+  7: 'Netral_card_7.png',
+  8: 'The_Mimic_card_8.png',
+  9: 'The_Annihilator_card_9.png',
+  10: 'Netral_10.png'
+};
+
 function getCardStyle(value) {
+  const filename = cardImageMap[value] || 'Netral_10.png'; // Fallback
   return {
-    backgroundImage: `url(/assets/card_val_${value}.png)`,
+    backgroundImage: `url(/assets/${filename})`,
     backgroundSize: '100% 100%',
     backgroundPosition: 'center',
     backgroundRepeat: 'no-repeat',
@@ -17,22 +29,14 @@ export default function Card({ card, isSelected, isOpponent, onClick }) {
       <div
         className="relative w-20 h-[120px] rounded-xl overflow-hidden cursor-default"
         style={{
-          background: 'linear-gradient(145deg, #1a1208 0%, #0f0b05 100%)',
-          border: '2px solid #7a5c2e',
           boxShadow: '0 4px 15px rgba(0,0,0,0.6)',
         }}
       >
-        <div className="absolute inset-2 rounded border border-[#7a5c2e] border-opacity-30">
-          <div className="w-full h-full opacity-10"
-            style={{
-              backgroundImage: `repeating-linear-gradient(45deg, #b8941a 0, #b8941a 1px, transparent 0, transparent 50%)`,
-              backgroundSize: '8px 8px'
-            }}
-          />
-        </div>
-        <div className="absolute inset-0 flex items-center justify-center opacity-20">
-          <span className="text-3xl font-bold text-[#b8941a] font-title">?</span>
-        </div>
+        <img
+          src="/assets/card_back.png"
+          alt="Card Back"
+          className="w-full h-full object-cover"
+        />
       </div>
     );
   }

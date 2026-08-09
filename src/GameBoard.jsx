@@ -6,6 +6,7 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
   const [selectedCards, setSelectedCards] = useState([]);
   const [isDealing, setIsDealing] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
+  const [lastEffect, setLastEffect] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsDealing(false), 2500);
@@ -40,10 +41,23 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
   };
 
   const handlePlayCards = () => {
-    if (selectedCards.length > 0) {
+    if (selectedCards.length > 0 && !G.mustPlayRandom) {
       moves.playCards(selectedCards);
       setSelectedCards([]);
     }
+  };
+
+  const handleInterrupt = () => {
+    // Find card 5 in hand and interrupt with it
+    const card5Index = myHand.findIndex(c => c.value === 5);
+    if (card5Index !== -1) {
+      moves.interruptPlay(card5Index);
+      setSelectedCards([]);
+    }
+  };
+
+  const handleDeclineInterrupt = () => {
+    moves.declineInterrupt();
   };
 
   const handlePlayTopDeck = () => {
@@ -57,6 +71,24 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
   };
 
   const topPileCards = G.discardPile.length > 0 ? G.discardPile[G.discardPile.length - 1] : null;
+  
+  // Interrupt button: show when it's NOT my turn, interrupt window is open, and I have card 5
+  const myHasCard5 = myHand.some(c => c.value === 5);
+  const canInterrupt = !isActive && G.interruptWindow && G.interruptAvailableTo === playerID && myHasCard5;
+  const canDeclineInterrupt = !isActive && G.interruptWindow && G.interruptAvailableTo === playerID;
+
+  const cardImageMap = {
+    1: 'the_almighty_card_1.png',
+    2: 'time_skip_card_2.png',
+    3: 'soul_swap_card_3.png',
+    4: 'Chaos_Draw_card_4.png',
+    5: 'The_Interrupter_card_5.png',
+    6: 'urse_of_Gravity_card_6.png',
+    7: 'Netral_card_7.png',
+    8: 'The_Mimic_card_8.png',
+    9: 'The_Annihilator_card_9.png',
+    10: 'Netral_10.png'
+  };
 
   const ALL_CARDS = [
     { val: 1, desc: "Beats all other cards. Cannot be beaten except by another 1." },
@@ -99,9 +131,11 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
               <div className="overflow-y-auto pr-4 space-y-4 flex-1 custom-scrollbar">
                 {ALL_CARDS.map(c => (
                   <div key={c.val} className="flex gap-4 items-center bg-black/50 p-4 rounded-lg border border-gray-800">
-                    <div className="w-12 h-16 bg-curse-card border border-curse-accent rounded flex flex-col items-center justify-center shrink-0">
-                      <span className="text-xl font-bold font-title text-curse-accent">{c.val}</span>
-                    </div>
+                    <img
+                      src={`/assets/${cardImageMap[c.val]}`}
+                      alt={`Card ${c.val}`}
+                      className="w-14 h-20 rounded-lg object-cover shrink-0 shadow-lg"
+                    />
                     <div className="flex-1">
                       <h3 className="font-bold text-lg font-title uppercase tracking-wider text-gray-200">
                         {getCardAbilityText(c.val) || `Normal Card`}
@@ -150,9 +184,12 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
               initial={{ opacity: 0, x: 100 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.5 }}
-              className="w-16 h-24 bg-gray-900 border-2 border-gray-600 rounded-lg flex items-center justify-center opacity-80"
+              className="relative w-16 h-24 rounded-lg overflow-hidden"
             >
-              <span className="text-white font-bold">{opponentDeckCount}</span>
+              <img src="/assets/card_back.png" alt="Opponent Deck" className="w-full h-full object-cover" />
+              <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                <span className="text-white font-bold text-lg drop-shadow">{opponentDeckCount}</span>
+              </div>
             </motion.div>
             <span className="text-xs text-gray-500 mt-1 uppercase font-title">Deck</span>
           </div>
@@ -161,11 +198,13 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
             {Array.from({ length: opponentHandCount }).map((_, i) => (
               <motion.div 
                 key={`opp-${i}`}
-                className="w-16 h-24 bg-curse-card border border-gray-700 rounded-lg -ml-4"
+                className="w-16 h-24 rounded-lg overflow-hidden -ml-4 shadow-lg"
                 initial={{ opacity: 0, y: 100 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.8 + (i * 0.2) }}
-              />
+              >
+                <img src="/assets/card_back.png" alt="Opponent Card" className="w-full h-full object-cover" />
+              </motion.div>
             ))}
           </div>
         </div>
@@ -203,9 +242,45 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
           </AnimatePresence>
         </div>
         
-        <div className="mt-4 flex gap-4 text-sm text-curse-accent font-bold tracking-wider uppercase">
-          {G.mustPlayLower && <span>⚠️ Next must play LOWER</span>}
-          {G.mustPlayRandom && <span>⚠️ Next must play RANDOM</span>}
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {G.mustPlayLower && (
+            <div className="px-4 py-1 rounded-full bg-yellow-900/60 border border-yellow-600 text-yellow-300 text-sm font-bold tracking-wider uppercase">
+              ⚠️ Curse of Gravity — Play LOWER
+            </div>
+          )}
+          {G.mustPlayRandom && isActive && (
+            <div className="px-4 py-1 rounded-full bg-red-900/60 border border-red-600 text-red-300 text-sm font-bold tracking-wider uppercase animate-pulse">
+              💀 Chaos Draw — Blind Play Only!
+            </div>
+          )}
+          {G.mustPlayRandom && !isActive && (
+            <div className="px-4 py-1 rounded-full bg-red-900/60 border border-red-600 text-red-300 text-sm font-bold tracking-wider uppercase">
+              💀 Chaos Draw active for opponent
+            </div>
+          )}
+          {(canInterrupt || canDeclineInterrupt) && (
+            <div className="flex gap-3 items-center">
+              <div className="px-4 py-1 rounded-full bg-purple-900/60 border border-purple-500 text-purple-200 text-sm font-bold tracking-wider uppercase animate-pulse">
+                ⚡ Interrupt window open!
+              </div>
+              {canInterrupt && (
+                <button
+                  onClick={handleInterrupt}
+                  className="px-5 py-2 bg-purple-700 hover:bg-purple-500 border-2 border-purple-300 text-white font-bold rounded-lg shadow-[0_0_15px_rgba(168,85,247,0.7)] transition-all text-sm font-title uppercase animate-pulse"
+                >
+                  ⚡ Interrupt!
+                </button>
+              )}
+              {canDeclineInterrupt && (
+                <button
+                  onClick={handleDeclineInterrupt}
+                  className="px-4 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-300 font-bold rounded-lg transition-all text-sm font-title uppercase"
+                >
+                  Pass
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -217,14 +292,17 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
           </div>
           
           <div className="flex items-center gap-6">
-            <div className="flex flex-col items-center mr-4">
+             <div className="flex flex-col items-center mr-4">
                <motion.div 
                  initial={{ opacity: 0, x: -100 }}
                  animate={{ opacity: 1, x: 0 }}
                  transition={{ delay: 1.2 }}
-                 className="w-16 h-24 bg-gray-900 border-2 border-gray-400 rounded-lg flex items-center justify-center shadow-lg relative"
+                 className="relative w-16 h-24 rounded-lg overflow-hidden shadow-lg"
                >
-                 <span className="text-white font-bold text-xl">{myDeckCount}</span>
+                 <img src="/assets/card_back.png" alt="Your Deck" className="w-full h-full object-cover" />
+                 <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                   <span className="text-white font-bold text-xl drop-shadow">{myDeckCount}</span>
+                 </div>
                </motion.div>
                <span className="text-xs text-gray-400 mt-1 uppercase font-title">Your Deck</span>
             </div>
@@ -246,10 +324,11 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
               </button>
               <button
                 onClick={handlePlayCards}
-                disabled={!isCurrentTurn || selectedCards.length === 0}
+                disabled={!isCurrentTurn || selectedCards.length === 0 || G.mustPlayRandom}
+                title={G.mustPlayRandom ? 'Chaos Draw active — you must use Blind Play!' : ''}
                 className="px-4 py-2 bg-curse-accent text-black hover:bg-white rounded-sm font-bold disabled:opacity-30 shadow-[0_0_10px_rgba(255,255,255,0.3)] transition-colors text-sm font-title uppercase"
               >
-                Play Cards
+                {G.mustPlayRandom ? '🎲 Forced Blind!' : 'Play Cards'}
               </button>
             </div>
           </div>

@@ -17,7 +17,7 @@ function App() {
     return (
       <div 
         className="w-screen h-screen flex flex-col items-center justify-center bg-curse-bg text-curse-text font-sans bg-cover bg-center bg-no-repeat relative"
-        style={{ backgroundImage: 'url(/assets/background.png)' }}
+        style={{ backgroundImage: 'url(/assets/background.jpeg)' }}
       >
         <div className="absolute inset-0 bg-black/20 z-0 pointer-events-none"></div>
         <div className="z-10 flex flex-col items-center">
@@ -38,7 +38,7 @@ function App() {
   return (
     <div 
       className="w-screen h-screen overflow-hidden bg-curse-bg text-curse-text flex flex-col relative bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: 'url(/assets/background.png)' }}
+      style={{ backgroundImage: 'url(/assets/background.jpeg)' }}
     >
       <div className="absolute inset-0 bg-black/25 z-0 pointer-events-none"></div>
       
