@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-curse-bg: #0f0a18;
-  --color-curse-card: #1a1126;
-  --color-curse-accent: #9d4edd;
-  --color-curse-text: #e0d4f5;
-  --color-curse-danger: #e63946;
-  --color-curse-highlight: #f4a261;
+  --color-curse-bg: #0a0a0a;
+  --color-curse-card: #171717;
+  --color-curse-accent: #ffffff;
+  --color-curse-text: #e5e5e5;
+  --color-curse-danger: #404040;
+  --color-curse-highlight: #ffffff;
 }
 
 @layer base {
   body {
     @apply bg-curse-bg text-curse-text m-0 overflow-hidden font-sans;
   }
+}
+
+.font-title {
+  font-family: 'Cinzel', serif;
 }
