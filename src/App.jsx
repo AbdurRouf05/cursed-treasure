@@ -17,7 +17,7 @@ function App() {
     return (
       <div 
         className="w-screen h-screen flex flex-col items-center justify-center bg-curse-bg text-curse-text font-sans bg-cover bg-center bg-no-repeat relative"
-        style={{ backgroundImage: 'url(/assets/background.jpeg)' }}
+        style={{ backgroundImage: 'url(/assets/background_2.jpeg)' }}
       >
         <div className="absolute inset-0 bg-black/20 z-0 pointer-events-none"></div>
         <div className="z-10 flex flex-col items-center">
@@ -38,9 +38,9 @@ function App() {
   return (
     <div 
       className="w-screen h-screen overflow-hidden bg-curse-bg text-curse-text flex flex-col relative bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: 'url(/assets/background.jpeg)' }}
+      style={{ backgroundImage: 'url(/assets/background.jpeg)', filter: 'brightness(1.35) contrast(0.95)' }}
     >
-      <div className="absolute inset-0 bg-black/25 z-0 pointer-events-none"></div>
+      <div className="absolute inset-0 bg-black/5 z-0 pointer-events-none"></div>
       
       {/* POV Switcher */}
       <div className="absolute top-4 left-4 z-50 flex gap-2">
