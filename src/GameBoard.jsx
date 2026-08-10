@@ -1,16 +1,81 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Card from './Card.jsx';
 
 export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
   const [selectedCards, setSelectedCards] = useState([]);
+  const [hoveredCardIndex, setHoveredCardIndex] = useState(null);
   const [isDealing, setIsDealing] = useState(true);
   const [showHelp, setShowHelp] = useState(false);
   const [lastEffect, setLastEffect] = useState(null);
+  const [showTurnOverlay, setShowTurnOverlay] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(15);
+  const [showAwakening, setShowAwakening] = useState(false);
+  const [awakeningEffect, setAwakeningEffect] = useState(null);
+  const timerRef = useRef(null);
+  const overlayTimerRef = useRef(null);
+  const prevPlayerRef = useRef(null);
+  const TURN_DURATION = 15;
 
   useEffect(() => {
     const timer = setTimeout(() => setIsDealing(false), 2500);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Detect turn change → show overlay for 2.2s
+  useEffect(() => {
+    if (isDealing) return;
+    if (prevPlayerRef.current !== null && prevPlayerRef.current !== ctx.currentPlayer) {
+      if (!G.curseAwakenedEffect) {
+        setShowTurnOverlay(true);
+        clearTimeout(overlayTimerRef.current);
+        overlayTimerRef.current = setTimeout(() => setShowTurnOverlay(false), 2200);
+      }
+    }
+    prevPlayerRef.current = ctx.currentPlayer;
+  }, [ctx.currentPlayer, isDealing, G.curseAwakenedEffect]);
+
+  // Handle Awakening Overlay
+  useEffect(() => {
+    if (G.curseAwakenedEffect) {
+      setAwakeningEffect(G.curseAwakenedEffect);
+      setShowAwakening(true);
+      setShowTurnOverlay(false);
+      const timer = setTimeout(() => {
+        setShowAwakening(false);
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [G.curseAwakenedEffect]);
+
+  // Countdown timer — resets every turn change
+  useEffect(() => {
+    if (isDealing) return;
+    setTimeLeft(TURN_DURATION);
+    clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 0.1) {
+          clearInterval(timerRef.current);
+          return 0;
+        }
+        return Math.round((prev - 0.1) * 10) / 10;
+      });
+    }, 100);
+    return () => clearInterval(timerRef.current);
+  }, [ctx.currentPlayer, isDealing]);
+
+  // Auto take pile when MY timer runs out
+  useEffect(() => {
+    if (timeLeft === 0 && isActive && G.discardPile.length > 0) {
+      moves.takeDiscardPile({ isTimeout: true });
+    }
+  }, [timeLeft]);
+
+  // Cleanup on unmount
+  useEffect(() => () => {
+    clearInterval(timerRef.current);
+    clearTimeout(overlayTimerRef.current);
   }, []);
 
   const isCurrentTurn = isActive && !isDealing;
@@ -105,13 +170,73 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
 
   return (
     <div className="flex-1 flex flex-col items-center justify-between p-8 relative">
+      {/* Curse Meter */}
+      <div className="absolute top-6 right-[300px] flex flex-col items-center z-40 w-64">
+        <h3 className="font-title text-curse-accent text-sm tracking-[0.2em] uppercase mb-1 drop-shadow-md">
+          ☠ Curse Level
+        </h3>
+        <div className="w-full h-4 bg-gray-900 rounded-full border border-gray-700 overflow-hidden relative shadow-[0_0_10px_rgba(0,0,0,0.8)]">
+          <motion.div 
+            className="absolute top-0 left-0 h-full bg-gradient-to-r from-purple-800 to-red-600"
+            initial={{ width: 0 }}
+            animate={{ width: `${G.curseLevel}%` }}
+            transition={{ type: 'spring', stiffness: 50, damping: 15 }}
+          />
+        </div>
+        <div className="text-xs text-gray-400 mt-1 font-bold">{G.curseLevel} / 100</div>
+      </div>
+
       {/* Help Button */}
       <button 
         onClick={() => setShowHelp(true)}
         className="absolute top-4 right-4 z-50 px-6 py-2 bg-gray-900 border border-gray-600 text-gray-300 hover:text-white hover:bg-gray-800 rounded-full font-title text-sm tracking-widest uppercase transition-colors"
       >
-        ? Card Abilities
+        📖 CARD ABILITIES
       </button>
+
+      {/* Awakening Overlay */}
+      <AnimatePresence>
+        {showAwakening && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5 }}
+            className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none"
+            style={{ background: 'radial-gradient(ellipse at center, rgba(150,0,0,0.4) 0%, rgba(0,0,0,0.9) 100%)' }}
+          >
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0, y: 50 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 1.1, opacity: 0, y: -50 }}
+              transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+              className="flex flex-col items-center gap-6"
+            >
+              <motion.h1
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={{ repeat: Infinity, duration: 2 }}
+                className="text-7xl font-title font-bold text-red-500 uppercase text-center tracking-[0.2em]"
+                style={{ textShadow: '0 0 50px rgba(239,68,68,1), 0 0 100px rgba(239,68,68,0.5)' }}
+              >
+                THE CURSE<br/>AWAKENS
+              </motion.h1>
+              
+              <div className="bg-black/60 border border-red-900/50 px-8 py-4 rounded-xl backdrop-blur-sm">
+                <h3 className="text-2xl font-title text-red-300 tracking-widest text-center uppercase">
+                  {awakeningEffect === 1 && "Soul Swap!"}
+                  {awakeningEffect === 2 && "Chaos Draw!"}
+                  {awakeningEffect === 3 && "Decimation!"}
+                </h3>
+                <p className="text-red-400/80 text-sm mt-2 text-center">
+                  {awakeningEffect === 1 && "The hands of fate have been switched."}
+                  {awakeningEffect === 2 && "The active player must play blindly."}
+                  {awakeningEffect === 3 && "Half of the active player's hand has turned to ash."}
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Help Modal */}
       <AnimatePresence>
@@ -150,6 +275,60 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
         )}
       </AnimatePresence>
 
+      {/* Turn Indicator Overlay */}
+      <AnimatePresence>
+        {showTurnOverlay && !isDealing && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="absolute inset-0 z-45 flex items-center justify-center pointer-events-none"
+            style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.5) 100%)' }}
+          >
+            <motion.div
+              initial={{ scale: 0.7, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 1.1, opacity: 0, y: -20 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 22 }}
+              className="flex flex-col items-center gap-4"
+            >
+              {isActive ? (
+                <>
+                  <motion.div
+                    initial={{ letterSpacing: '0.5em', opacity: 0 }}
+                    animate={{ letterSpacing: '0.2em', opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                    className="text-5xl font-title font-bold uppercase"
+                    style={{ color: '#f0d060', textShadow: '0 0 40px rgba(240,208,96,0.9), 0 0 80px rgba(240,208,96,0.4)' }}
+                  >YOUR TURN</motion.div>
+                  <div className="text-gray-300 font-title text-lg tracking-[0.3em] uppercase opacity-80">Choose your card</div>
+                </>
+              ) : (
+                <>
+                  <motion.div
+                    initial={{ letterSpacing: '0.5em', opacity: 0 }}
+                    animate={{ letterSpacing: '0.12em', opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                    className="text-4xl font-title font-bold uppercase"
+                    style={{ color: '#ef4444', textShadow: '0 0 40px rgba(239,68,68,0.9), 0 0 80px rgba(239,68,68,0.4)' }}
+                  >THE CURSE IS DECIDING...</motion.div>
+                  <div className="text-gray-400 font-title text-base tracking-[0.25em] uppercase opacity-70">Fate turns its eye...</div>
+                </>
+              )}
+              <div
+                className="w-48 h-px mt-1"
+                style={{
+                  background: isActive
+                    ? 'linear-gradient(to right, transparent, #f0d060, transparent)'
+                    : 'linear-gradient(to right, transparent, #ef4444, transparent)'
+                }}
+              />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Dealing Animation Overlay */}
       <AnimatePresence>
         {isDealing && (
@@ -174,8 +353,26 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
 
       {/* Opponent Area */}
       <div className="flex flex-col items-center gap-2">
-        <div className={`px-4 py-1 rounded-full ${ctx.currentPlayer === opponentID ? 'bg-curse-accent text-black font-bold' : 'bg-gray-800 text-gray-400'}`}>
-          Opponent {ctx.currentPlayer === opponentID && "(Thinking...)"}
+        {/* Mini Turn Ring */}
+        <div className="flex items-center gap-3">
+          <MiniRing
+            timeLeft={timeLeft}
+            duration={TURN_DURATION}
+            isActive={ctx.currentPlayer === opponentID}
+            color={ctx.currentPlayer === opponentID ? '#ef4444' : '#4b5563'}
+          />
+          <div className={`px-4 py-1.5 rounded-full font-title text-sm tracking-wider uppercase transition-all flex items-center gap-2 ${
+            ctx.currentPlayer === opponentID
+              ? 'bg-red-950/80 border border-red-700 text-red-400 font-bold shadow-[0_0_15px_rgba(239,68,68,0.3)]'
+              : 'bg-gray-900/80 border border-gray-700 text-gray-500'
+          }`}>
+            {ctx.currentPlayer === opponentID ? (
+              <>
+                <span className="animate-pulse">⚔️</span> 
+                <span>CURSE'S TURN</span>
+              </>
+            ) : 'Opponent'}
+          </div>
         </div>
         
         <div className="flex items-center gap-8 mt-2">
@@ -287,8 +484,26 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
       {/* Player Area */}
       <div className="flex flex-col items-center w-full max-w-4xl relative">
         <div className="flex w-full justify-between items-end mb-4 px-4">
-          <div className={`px-4 py-1 rounded-full flex flex-col items-center ${isCurrentTurn ? 'bg-curse-accent text-black font-bold' : 'bg-gray-800 text-gray-400'}`}>
-            <span>You {isCurrentTurn && "(Your Turn)"}</span>
+          {/* Mini Turn Ring */}
+          <div className="flex items-center gap-3">
+            <MiniRing
+              timeLeft={timeLeft}
+              duration={TURN_DURATION}
+              isActive={isCurrentTurn}
+              color={isCurrentTurn ? '#f0d060' : '#4b5563'}
+            />
+            <div className={`px-4 py-1.5 rounded-full font-title text-sm tracking-wider uppercase transition-all flex items-center gap-2 ${
+              isCurrentTurn
+                ? 'bg-curse-accent/20 border border-curse-accent text-[#f0d060] font-bold shadow-[0_0_15px_rgba(240,208,96,0.3)]'
+                : 'bg-gray-900/80 border border-gray-700 text-gray-500'
+            }`}>
+              {isCurrentTurn ? (
+                <>
+                  <span className="animate-pulse">✨</span>
+                  <span>YOUR TURN</span>
+                </>
+              ) : 'You'}
+            </div>
           </div>
           
           <div className="flex items-center gap-6">
@@ -334,24 +549,67 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
           </div>
         </div>
 
-        {/* Hand Cards */}
-        <div className="flex flex-wrap justify-center gap-2 mt-4 p-4 min-h-[160px] w-full bg-black/40 rounded-xl border border-gray-800">
+        {/* Dynamic Tooltip */}
+        <div className="h-[72px] mb-2 w-full flex justify-center pointer-events-none">
+          <AnimatePresence>
+            {selectedCards.length > 0 && (
+              <motion.div
+                key="tooltip"
+                initial={{ opacity: 0, y: 15, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                className="bg-black/80 backdrop-blur-md border border-curse-accent/40 rounded-lg shadow-[0_0_20px_rgba(157,78,221,0.2)] px-6 py-2 min-w-[300px] text-center pointer-events-auto"
+              >
+                {(() => {
+                  const selectedCardValue = myHand[selectedCards[0]]?.value;
+                  const abilityText = getCardAbilityText(selectedCardValue);
+                  const isVanilla = selectedCardValue === 7 || selectedCardValue === 10;
+                  const desc = ALL_CARDS.find(c => c.val === selectedCardValue)?.desc;
+                  
+                  return (
+                    <>
+                      <div className={`font-title uppercase text-lg leading-tight ${isVanilla ? 'text-gray-400' : 'text-[#f0d060]'}`}>
+                        {abilityText || 'Normal Card'}
+                      </div>
+                      <div className="text-gray-300 text-xs mt-1 leading-tight">
+                        {desc || 'No special ability.'}
+                      </div>
+                    </>
+                  );
+                })()}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        {/* Hand Cards — Mac Dock hover effect */}
+        <div className="flex flex-wrap justify-center p-4 min-h-[160px] w-full bg-black/40 rounded-xl border border-gray-800 items-end">
           <AnimatePresence>
             {myHand.map((card, index) => {
               const isSelected = selectedCards.includes(index);
+              const isHovered = hoveredCardIndex === index;
+              // Neighbours of hovered card get slightly pushed
+              const isNeighbour = hoveredCardIndex !== null && Math.abs(hoveredCardIndex - index) === 1;
+              const marginX = isHovered ? 14 : isNeighbour ? 6 : 2;
+
               return (
                 <motion.div
                   key={card.id}
                   layout
                   initial={{ y: 200, opacity: 0, scale: 0.3, rotate: -10 }}
-                  animate={{ y: 0, opacity: 1, scale: 1, rotate: 0 }}
+                  animate={{ y: 0, opacity: 1, scale: 1, rotate: 0, marginLeft: marginX, marginRight: marginX }}
                   exit={{ scale: 0, opacity: 0, y: -100 }}
-                  transition={{ 
+                  transition={{
+                    layout: { type: 'spring', stiffness: 400, damping: 30 },
                     delay: isDealing ? 1.5 + (index * 0.1) : 0,
-                    type: "spring",
+                    type: 'spring',
                     stiffness: 400,
                     damping: 25
                   }}
+                  onHoverStart={() => setHoveredCardIndex(index)}
+                  onHoverEnd={() => setHoveredCardIndex(null)}
+                  style={{ position: 'relative', zIndex: isSelected ? 20 : isHovered ? 10 : 1 }}
                 >
                   <Card
                     card={card}
@@ -371,16 +629,57 @@ export default function GameBoard({ G, ctx, moves, playerID, isActive }) {
 
 function getCardAbilityText(val) {
   switch(val) {
-    case 1: return "Beats All";
-    case 2: return "Skip Next";
-    case 3: return "Swap Hand";
-    case 4: return "Next: Random";
-    case 5: return "Interrupt < 5";
-    case 6: return "Next: Lower";
-    case 7: return "None";
-    case 8: return "Mirror Top";
-    case 9: return "Destroy Pile";
-    case 10: return "None";
+    case 1: return "The Almighty";
+    case 2: return "Time Skip";
+    case 3: return "Soul Swap";
+    case 4: return "Chaos Draw";
+    case 5: return "The Interrupter";
+    case 6: return "Curse of Gravity";
+    case 7: return "Vanilla";
+    case 8: return "The Mimic";
+    case 9: return "The Annihilator";
+    case 10: return "Vanilla";
     default: return "";
   }
+}
+
+function MiniRing({ timeLeft, duration, isActive, color }) {
+  const radius = 18;
+  const circumference = 2 * Math.PI * radius;
+  // If active, stroke goes from full to empty based on time. If inactive, fully dashed or empty.
+  const strokeDashoffset = isActive 
+    ? circumference - (timeLeft / duration) * circumference 
+    : circumference;
+
+  return (
+    <div className="relative flex items-center justify-center w-12 h-12">
+      {/* Background circle */}
+      <svg className="absolute inset-0 w-full h-full -rotate-90">
+        <circle
+          cx="24"
+          cy="24"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth="4"
+        />
+        <circle
+          cx="24"
+          cy="24"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="4"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          className="transition-all duration-100 ease-linear"
+        />
+      </svg>
+      {/* Time Text */}
+      <span className={`font-title text-xs font-bold ${isActive ? '' : 'opacity-50'}`} style={{ color: isActive ? '#fff' : color }}>
+        {isActive ? timeLeft.toFixed(1) : '-'}
+      </span>
+    </div>
+  );
 }

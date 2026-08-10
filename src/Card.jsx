@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 
 const cardImageMap = {
   1: 'the_almighty_card_1.png',
@@ -14,7 +15,7 @@ const cardImageMap = {
 };
 
 function getCardStyle(value) {
-  const filename = cardImageMap[value] || 'Netral_10.png'; // Fallback
+  const filename = cardImageMap[value] || 'Netral_10.png';
   return {
     backgroundImage: `url(/assets/${filename})`,
     backgroundSize: '100% 100%',
@@ -28,9 +29,7 @@ export default function Card({ card, isSelected, isOpponent, onClick }) {
     return (
       <div
         className="relative w-20 h-[120px] rounded-xl overflow-hidden cursor-default"
-        style={{
-          boxShadow: '0 4px 15px rgba(0,0,0,0.6)',
-        }}
+        style={{ boxShadow: '0 4px 15px rgba(0,0,0,0.6)' }}
       >
         <img
           src="/assets/card_back.png"
@@ -42,20 +41,48 @@ export default function Card({ card, isSelected, isOpponent, onClick }) {
   }
 
   return (
-    <div
+    <motion.div
       onClick={onClick}
       className="relative w-20 h-[120px] rounded-xl overflow-hidden cursor-pointer select-none"
       style={{
         ...getCardStyle(card.value),
-        outline: isSelected ? '3px solid #e8c547' : 'none',
-        outlineOffset: '2px',
-        transform: isSelected ? 'translateY(-18px) scale(1.08)' : 'translateY(0) scale(1)',
-        transition: 'transform 0.2s ease, outline 0.1s ease',
-        boxShadow: isSelected
-          ? '0 0 20px rgba(232, 197, 71, 0.6), 0 0 40px rgba(232, 197, 71, 0.3), 0 8px 25px rgba(0,0,0,0.8)'
-          : '0 4px 15px rgba(0,0,0,0.6)',
-        filter: isSelected ? 'brightness(1.25)' : 'brightness(1)',
+        // Selected state (static inline, wins over whileHover)
+        ...(isSelected ? {
+          outline: '3px solid #e8c547',
+          outlineOffset: '2px',
+          boxShadow: '0 0 22px rgba(232,197,71,0.7), 0 0 45px rgba(232,197,71,0.3), 0 10px 28px rgba(0,0,0,0.9)',
+          filter: 'brightness(1.3)',
+          zIndex: 20,
+        } : {
+          outline: 'none',
+          boxShadow: '0 4px 15px rgba(0,0,0,0.6)',
+          filter: 'brightness(1)',
+          zIndex: 1,
+        }),
       }}
+      // --- HOVER effect (only when NOT selected) ---
+      whileHover={!isSelected ? {
+        y: -12,
+        scale: 1.08,
+        zIndex: 10,
+        boxShadow: '0 0 18px rgba(255,255,255,0.35), 0 8px 25px rgba(0,0,0,0.85)',
+        filter: 'brightness(1.15)',
+        transition: { type: 'spring', stiffness: 400, damping: 22 },
+      } : {}}
+      // --- SELECTED visual (Framer Motion animate) ---
+      animate={isSelected ? {
+        y: -18,
+        scale: 1.1,
+      } : {
+        y: 0,
+        scale: 1,
+      }}
+      transition={{
+        type: 'spring',
+        stiffness: 350,
+        damping: 22,
+      }}
+      whileTap={{ scale: 0.97 }}
     />
   );
 }

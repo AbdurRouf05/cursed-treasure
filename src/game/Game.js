@@ -106,6 +106,40 @@ function drawUpToTwo(player) {
   }
 }
 
+function triggerCurseAwakening(G, ctx, random) {
+  if (G.curseLevel >= 100) {
+    const effectRoll = random.Die(3); // 1, 2, or 3
+    G.curseAwakenedEffect = effectRoll;
+    const playerID = ctx.currentPlayer;
+    
+    switch (effectRoll) {
+      case 1:
+        // Soul Swap
+        const nextPlayer = (parseInt(playerID) + 1) % ctx.numPlayers;
+        const temp = G.players[playerID].hand;
+        G.players[playerID].hand = G.players[nextPlayer.toString()].hand;
+        G.players[nextPlayer.toString()].hand = temp;
+        break;
+      case 2:
+        // Chaos Draw
+        G.mustPlayRandom = true;
+        break;
+      case 3:
+        // Decimation (discard half hand, round down)
+        const hand = G.players[playerID].hand;
+        const discardCount = Math.floor(hand.length / 2);
+        if (discardCount > 0) {
+          const discarded = hand.splice(0, discardCount);
+          G.discardPile.push(discarded);
+        }
+        break;
+      default:
+        break;
+    }
+    G.curseLevel = 0;
+  }
+}
+
 export const TheCurseGame = {
   name: 'the-curse',
 
@@ -141,7 +175,9 @@ export const TheCurseGame = {
       interruptAvailableTo: null,
       interruptTargetValue: null,
       passCount: 0,
-      winner: null
+      winner: null,
+      curseLevel: 0,
+      curseAwakenedEffect: null
     };
   },
 
@@ -166,6 +202,17 @@ export const TheCurseGame = {
       // Validation 2: Check against discard pile top
       if (!isPlayValid(firstCardValue, G)) return INVALID_MOVE;
 
+      // Clear previous awakening effect if any
+      G.curseAwakenedEffect = null;
+
+      // --- CURSE LEVEL UPDATE ---
+      if (firstCardValue !== 7 && firstCardValue !== 10) {
+        G.curseLevel += 10;
+      }
+      if (cardsToPlay.length > 1) {
+        G.curseLevel += 5;
+      }
+
       // Remove cards from hand
       cardIndices.sort((a, b) => b - a).forEach(index => {
         player.hand.splice(index, 1);
@@ -178,25 +225,36 @@ export const TheCurseGame = {
       if (checkWin(G, ctx, events)) return;
 
       resolveAbilities(G, ctx, events, firstCardValue);
+      triggerCurseAwakening(G, ctx, random);
     },
 
-    playTopDeck: ({ G, ctx, events }) => {
+    playTopDeck: ({ G, ctx, events, random }) => {
       const player = G.players[ctx.currentPlayer];
       if (player.deck.length === 0) return INVALID_MOVE;
 
       const card = player.deck.pop();
       const isValid = isPlayValid(card.value, G);
 
+      // Clear previous awakening effect if any
+      G.curseAwakenedEffect = null;
+
       // After using Chaos Draw (forced blind play), always reset the flag
       G.mustPlayRandom = false;
 
       if (isValid) {
+        // --- CURSE LEVEL UPDATE ---
+        if (card.value !== 7 && card.value !== 10) {
+          G.curseLevel += 10;
+        }
+
         G.discardPile.push([card]);
         drawUpToTwo(player);
         if (checkWin(G, ctx, events)) return;
         resolveAbilities(G, ctx, events, card.value);
+        triggerCurseAwakening(G, ctx, random);
       } else {
         // Failed blind play: take discard pile + failed card
+        G.curseLevel += 20;
         player.hand.push(card);
         G.discardPile.forEach(cardGroup => {
           player.hand.push(...cardGroup);
@@ -205,11 +263,20 @@ export const TheCurseGame = {
         G.mustPlayLower = false;
         G.mustPlayRandom = false;
         G.interruptWindow = false;
+        triggerCurseAwakening(G, ctx, random);
         events.endTurn();
       }
     },
 
-    takeDiscardPile: ({ G, ctx, events }) => {
+    takeDiscardPile: ({ G, ctx, events, random }, options = {}) => {
+      const isTimeout = options.isTimeout || false;
+      
+      // Clear previous awakening effect if any
+      G.curseAwakenedEffect = null;
+
+      // --- CURSE LEVEL UPDATE ---
+      G.curseLevel += isTimeout ? 15 : 20;
+
       const player = G.players[ctx.currentPlayer];
 
       G.discardPile.forEach(cardGroup => {
@@ -222,6 +289,7 @@ export const TheCurseGame = {
       G.interruptWindow = false;
       G.interruptAvailableTo = null;
 
+      triggerCurseAwakening(G, ctx, random);
       events.endTurn();
     },
 
